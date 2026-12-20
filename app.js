@@ -2793,7 +2793,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=3.0').then((reg) => {
+      navigator.serviceWorker.register('./sw.js?v=3.1').then((reg) => {
         reg.update();
       }).catch(() => {});
     });

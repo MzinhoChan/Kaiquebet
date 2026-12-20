@@ -9,7 +9,8 @@ const STORAGE_KEYS = {
   SOUND: 'kaiquebet_sound_enabled',
   BETS: 'kaiquebet_custom_bets',
   IS_ADMIN: 'kaiquebet_is_admin',
-  COMMENTS: 'kaiquebet_resenha_comments'
+  COMMENTS: 'kaiquebet_resenha_comments',
+  LIVE_BETS: 'kaiquebet_live_bets'
 };
 
 // --- ÍCONES SVG PARA O TIGRINHO (SLOT MACHINE) ---
@@ -281,13 +282,61 @@ function saveCommentsData() {
   localStorage.setItem(STORAGE_KEYS.COMMENTS, JSON.stringify(commentsData));
 }
 
+// --- UTILITÁRIO DE SEGURANÇA HTML ---
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// --- FEED PÚBLICO DE APOSTAS DA GALERA (SEM BOTS & SEM GMAIL) ---
+let savedLiveBets = null;
+try {
+  savedLiveBets = JSON.parse(localStorage.getItem(STORAGE_KEYS.LIVE_BETS));
+} catch (e) {}
+let liveBetsData = Array.isArray(savedLiveBets) ? savedLiveBets.slice(0, 100) : [];
+let liveBetsFilter = 'all';
+
+function saveLiveBetsData() {
+  if (liveBetsData.length > 100) liveBetsData = liveBetsData.slice(0, 100);
+  try {
+    localStorage.setItem(STORAGE_KEYS.LIVE_BETS, JSON.stringify(liveBetsData));
+  } catch (e) {
+    // Caso o localStorage atinja limite por fotos base64, salva sem fotos antigas
+    const trimmed = liveBetsData.slice(0, 40).map(b => ({ ...b, photo: null }));
+    try {
+      localStorage.setItem(STORAGE_KEYS.LIVE_BETS, JSON.stringify(trimmed));
+    } catch (_) {}
+  }
+}
+
+function getBettorAvatarHtml(entry, wrapperClass = 'live-bet-avatar') {
+  const safeName = escapeHtml(entry.name || 'Apostador');
+  if (entry.photo) {
+    return `<div class="${wrapperClass}"><img src="${escapeHtml(entry.photo)}" class="live-bet-avatar-img" alt="${safeName}"></div>`;
+  }
+  const colors = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
+  const nameStr = String(entry.name || 'Apostador');
+  const initials = nameStr.trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase() || 'K';
+  const colorIndex = Math.abs(nameStr.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0)) % colors.length;
+  const bg = entry.avatarBg || colors[colorIndex];
+  return `<div class="${wrapperClass}" style="background-color: ${escapeHtml(bg)}">${escapeHtml(initials)}</div>`;
+}
+
 // --- CONFIGURAÇÃO MQTT PARA SINCRONIZAÇÃO EM TEMPO REAL ---
 const MQTT_CONFIG = {
   brokerUrl: 'wss://broker.emqx.io:8084/mqtt',
   topics: {
     messages: 'kaiquebet/chat/messages',
     presence: 'kaiquebet/chat/presence',
-    delete: 'kaiquebet/chat/delete'
+    delete: 'kaiquebet/chat/delete',
+    bets: 'kaiquebet/bets/feed',
+    betsDelete: 'kaiquebet/bets/delete',
+    betsSyncReq: 'kaiquebet/bets/sync_req',
+    betsSyncRes: 'kaiquebet/bets/sync_res'
   }
 };
 
@@ -314,10 +363,21 @@ function initRealtimeOnline() {
       mqttClient.subscribe(MQTT_CONFIG.topics.messages);
       mqttClient.subscribe(MQTT_CONFIG.topics.presence);
       mqttClient.subscribe(MQTT_CONFIG.topics.delete);
+      mqttClient.subscribe(MQTT_CONFIG.topics.bets);
+      mqttClient.subscribe(MQTT_CONFIG.topics.betsDelete);
+      mqttClient.subscribe(MQTT_CONFIG.topics.betsSyncReq);
+      mqttClient.subscribe(MQTT_CONFIG.topics.betsSyncRes);
 
       sendPresenceHeartbeat();
       setInterval(sendPresenceHeartbeat, 15000);
       setInterval(cleanupInactiveUsers, 6000);
+
+      // Solicita apostas recentes de outros jogadores conectados
+      setTimeout(() => {
+        if (mqttClient && mqttClient.connected) {
+          mqttClient.publish(MQTT_CONFIG.topics.betsSyncReq, JSON.stringify({ requesterId: CLIENT_ID }));
+        }
+      }, 700);
     });
 
     mqttClient.on('message', (topic, payload) => {
@@ -329,6 +389,39 @@ function initRealtimeOnline() {
           handleIncomingPresence(data);
         } else if (topic === MQTT_CONFIG.topics.delete) {
           handleIncomingCommentDelete(data);
+        } else if (topic === MQTT_CONFIG.topics.bets) {
+          handleIncomingLiveBet(data);
+        } else if (topic === MQTT_CONFIG.topics.betsDelete) {
+          handleIncomingLiveBetDelete(data);
+        } else if (topic === MQTT_CONFIG.topics.betsSyncReq) {
+          if (data && data.requesterId && data.requesterId !== CLIENT_ID && liveBetsData.length > 0) {
+            const delay = 150 + Math.random() * 450;
+            setTimeout(() => {
+              if (mqttClient && mqttClient.connected) {
+                mqttClient.publish(MQTT_CONFIG.topics.betsSyncRes, JSON.stringify({
+                  targetId: data.requesterId,
+                  bets: liveBetsData.slice(0, 20)
+                }));
+              }
+            }, delay);
+          }
+        } else if (topic === MQTT_CONFIG.topics.betsSyncRes) {
+          if (data && Array.isArray(data.bets) && (!data.targetId || data.targetId === CLIENT_ID)) {
+            let changed = false;
+            data.bets.forEach(item => {
+              if (item && item.id && item.amount > 0 && !liveBetsData.some(b => b.id === item.id)) {
+                liveBetsData.push(item);
+                changed = true;
+              }
+            });
+            if (changed) {
+              liveBetsData.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+              liveBetsData = liveBetsData.slice(0, 100);
+              saveLiveBetsData();
+              renderLiveBetsFeed();
+              renderBetsList();
+            }
+          }
         }
       } catch (err) {
         console.error("Erro ao processar pacote MQTT:", err);
@@ -341,6 +434,195 @@ function initRealtimeOnline() {
   } catch (e) {
     console.warn("Falha ao inicializar MQTT:", e);
   }
+}
+
+function recordPublicBet({ type, game, betId = null, betTitle = '', optionId = null, optionLabel = '', odd = null, detail = '', amount }) {
+  const numericAmount = Number(amount) || 0;
+  if (numericAmount <= 0) return;
+
+  const entry = {
+    id: `bet_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    clientId: CLIENT_ID,
+    name: state.user?.name || 'Apostador', // APENAS O NOME, SEM GMAIL!
+    photo: state.user?.photo || null,
+    avatarBg: state.user?.avatarBg || '#10b981',
+    isAdm: !!state.isAdmin,
+    type, // 'resenha' | 'minigame'
+    game,
+    betId,
+    betTitle,
+    optionId,
+    optionLabel,
+    odd: odd !== null ? Number(odd) : null,
+    detail,
+    amount: numericAmount,
+    time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+    timestamp: Date.now()
+  };
+
+  liveBetsData.unshift(entry);
+  saveLiveBetsData();
+  renderLiveBetsFeed();
+  if (type === 'resenha') renderBetsList();
+
+  if (mqttClient && mqttClient.connected) {
+    mqttClient.publish(MQTT_CONFIG.topics.bets, JSON.stringify(entry));
+  }
+}
+
+function handleIncomingLiveBet(entry) {
+  if (!entry || !entry.id || !(Number(entry.amount) > 0)) return;
+  if (liveBetsData.some(b => b.id === entry.id)) return;
+
+  liveBetsData.unshift(entry);
+  saveLiveBetsData();
+  renderLiveBetsFeed();
+  if (entry.type === 'resenha') renderBetsList();
+
+  if (entry.clientId !== CLIENT_ID) {
+    sounds.playBeep(660, 0.05, 'sine');
+    const targetLabel = entry.type === 'resenha' ? (entry.optionLabel || entry.game) : entry.game;
+    showToast(`${entry.name} apostou KC$ ${Number(entry.amount).toLocaleString('pt-BR')} em ${targetLabel}!`, 'info');
+  }
+}
+
+function handleIncomingLiveBetDelete(data) {
+  if (!data) return;
+  if (data.clearAll) {
+    liveBetsData = [];
+  } else if (data.id) {
+    liveBetsData = liveBetsData.filter(b => b.id !== data.id);
+  } else {
+    return;
+  }
+  saveLiveBetsData();
+  renderLiveBetsFeed();
+  renderBetsList();
+}
+
+window.setLiveBetsFilter = function(filter) {
+  sounds.playClick();
+  liveBetsFilter = filter;
+  document.querySelectorAll('.live-bet-filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === filter);
+  });
+  renderLiveBetsFeed();
+};
+
+window.deletePublicBet = function(entryId) {
+  if (!state.isAdmin) return;
+  showCustomConfirm(
+    "Remover Registro de Aposta",
+    "Deseja remover esta aposta do feed público e da lista do evento?",
+    () => {
+      liveBetsData = liveBetsData.filter(b => b.id !== entryId);
+      saveLiveBetsData();
+      renderLiveBetsFeed();
+      renderBetsList();
+
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(MQTT_CONFIG.topics.betsDelete, JSON.stringify({ id: entryId }));
+      }
+      showToast("Registro de aposta removido.", "info");
+    },
+    "Remover",
+    true
+  );
+};
+
+window.clearLiveBetsFeed = function() {
+  if (!state.isAdmin) return;
+  showCustomConfirm(
+    "Limpar Feed de Apostas",
+    "Deseja apagar todos os registros exibidos em Apostas da Galera?",
+    () => {
+      liveBetsData = [];
+      saveLiveBetsData();
+      renderLiveBetsFeed();
+      renderBetsList();
+
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(MQTT_CONFIG.topics.betsDelete, JSON.stringify({ clearAll: true }));
+      }
+      showToast("Feed de apostas limpo.", "info");
+    },
+    "Limpar Tudo",
+    true
+  );
+};
+
+function renderLiveBetsFeed() {
+  const listEl = document.getElementById('liveBetsList');
+  const countEl = document.getElementById('liveBetsCount');
+  const totalEl = document.getElementById('liveBetsTotalAmount');
+  if (!listEl) return;
+
+  const filtered = liveBetsFilter === 'all'
+    ? liveBetsData
+    : liveBetsData.filter(b => b.type === liveBetsFilter);
+
+  const totalAmount = filtered.reduce((acc, b) => acc + (Number(b.amount) || 0), 0);
+  if (countEl) countEl.innerText = filtered.length;
+  if (totalEl) totalEl.innerText = `KC$ ${totalAmount.toLocaleString('pt-BR')}`;
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `
+      <div class="live-bets-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="32" height="32">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        <p>Nenhuma aposta registrada ainda.</p>
+        <span>Assim que alguém apostar, o nome e o valor aparecem aqui ao vivo.</span>
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(entry => {
+    const isResenha = entry.type === 'resenha';
+    const safeName = escapeHtml(entry.name || 'Apostador');
+    const safeTime = escapeHtml(entry.time || '');
+    const safeId = escapeHtml(entry.id);
+    const amountFormatted = Number(entry.amount || 0).toLocaleString('pt-BR');
+    const detailLine = isResenha
+      ? `<strong>${escapeHtml(entry.optionLabel || 'Palpite')}</strong> &bull; ${escapeHtml(entry.betTitle || entry.game)}`
+      : `<strong>${escapeHtml(entry.game)}</strong>${entry.detail ? ` &bull; ${escapeHtml(entry.detail)}` : ''}`;
+    const oddBadge = isResenha && entry.odd
+      ? `<span class="live-bet-odd">${Number(entry.odd).toFixed(2)}x</span>`
+      : '';
+    const admBtn = state.isAdmin
+      ? `<button type="button" class="btn-del-live-bet" onclick="deletePublicBet('${safeId}')" title="Remover registro">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>`
+      : '';
+
+    return `
+      <div class="live-bet-item">
+        ${getBettorAvatarHtml(entry, 'live-bet-avatar')}
+        <div class="live-bet-info">
+          <div class="live-bet-name-row">
+            <span class="live-bet-name">${safeName}</span>
+            ${entry.isAdm ? `<span class="comment-adm-tag">ADM</span>` : ''}
+          </div>
+          <div class="live-bet-detail">${detailLine}</div>
+          <div class="live-bet-meta">
+            <span class="live-bet-type-pill ${isResenha ? 'resenha' : 'minigame'}">${isResenha ? 'Resenha' : 'Mini Game'}</span>
+            <span>${safeTime}</span>
+          </div>
+        </div>
+        <div class="live-bet-right">
+          <span class="live-bet-amount">KC$ ${amountFormatted}</span>
+          <div style="display:flex;align-items:center;gap:0.25rem;">
+            ${oddBadge}
+            ${admBtn}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function sendPresenceHeartbeat() {
@@ -711,11 +993,13 @@ function updateAdmUI() {
   const adminBadge = document.getElementById('adminBadgeTop');
   const btnOpenAdm = document.getElementById('btnOpenAdmModal');
   const adminControlBar = document.getElementById('adminControlBar');
+  const btnClearLiveBets = document.getElementById('btnClearLiveBets');
 
   if (state.isAdmin) {
     if (adminBadge) adminBadge.classList.remove('hidden');
     if (btnOpenAdm) btnOpenAdm.classList.add('hidden');
     if (adminControlBar) adminControlBar.classList.remove('hidden');
+    if (btnClearLiveBets) btnClearLiveBets.classList.remove('hidden');
   } else {
     if (adminBadge) adminBadge.classList.add('hidden');
     // Só exibe botão de pedir ADM se for a conta de Maurício
@@ -727,7 +1011,9 @@ function updateAdmUI() {
       }
     }
     if (adminControlBar) adminControlBar.classList.add('hidden');
+    if (btnClearLiveBets) btnClearLiveBets.classList.add('hidden');
   }
+  renderLiveBetsFeed();
 }
 
 function openAdmModal() {
@@ -968,6 +1254,40 @@ function renderBetsList() {
 
   container.innerHTML = betsData.map(bet => {
     const isResolved = bet.status === 'resolved';
+    const eventBets = liveBetsData.filter(b => b.type === 'resenha' && String(b.betId) === String(bet.id));
+    const totalPot = eventBets.reduce((acc, b) => acc + (Number(b.amount) || 0), 0);
+
+    const bettorsHtml = eventBets.length === 0
+      ? `<div class="bet-bettors-empty">Ninguém apostou neste evento ainda. Seja o primeiro!</div>`
+      : `<div class="bet-bettors-list">
+          ${eventBets.map(entry => {
+            const safeName = escapeHtml(entry.name || 'Apostador');
+            const safePick = escapeHtml(entry.optionLabel || 'Palpite');
+            const oddText = entry.odd ? ` &bull; ${Number(entry.odd).toFixed(2)}x` : '';
+            const safeTime = escapeHtml(entry.time || '');
+            const safeId = escapeHtml(entry.id);
+            const delBtn = state.isAdmin
+              ? `<button type="button" class="btn-del-live-bet" onclick="deletePublicBet('${safeId}')" title="Remover registro">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>`
+              : '';
+            return `
+              <div class="bet-bettor-row">
+                ${getBettorAvatarHtml(entry, 'bet-bettor-avatar')}
+                <span class="bet-bettor-name">${safeName}</span>
+                ${entry.isAdm ? `<span class="comment-adm-tag">ADM</span>` : ''}
+                <span class="bet-bettor-pick">${safePick}${oddText}</span>
+                <span class="bet-bettor-spacer"></span>
+                <span class="bet-bettor-amount">KC$ ${Number(entry.amount || 0).toLocaleString('pt-BR')}</span>
+                <span class="bet-bettor-time">${safeTime}</span>
+                ${delBtn}
+              </div>
+            `;
+          }).join('')}
+        </div>`;
 
     return `
       <div class="bet-card ${bet.hot ? 'bet-card-hot' : ''}" id="bet-card-${bet.id}">
@@ -1020,6 +1340,22 @@ function renderBetsList() {
               </button>
             `;
           }).join('')}
+        </div>
+
+        <div class="bet-bettors-section">
+          <div class="bet-bettors-header">
+            <span class="bet-bettors-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+              Quem já apostou (${eventBets.length})
+            </span>
+            <span class="bet-bettors-total">Total: KC$ ${totalPot.toLocaleString('pt-BR')}</span>
+          </div>
+          ${bettorsHtml}
         </div>
 
         <div class="bet-footer">
@@ -1360,6 +1696,17 @@ function confirmSlipBet() {
     amount: amount
   });
 
+  recordPublicBet({
+    type: 'resenha',
+    game: 'Apostas da Resenha',
+    betId: state.selectedBet.betId,
+    betTitle: state.selectedBet.matchTitle,
+    optionId: state.selectedBet.optionId,
+    optionLabel: state.selectedBet.optionLabel,
+    odd: state.selectedBet.odd,
+    amount: amount
+  });
+
   showToast(`Aposta de KC$ ${amount} confirmada em "${state.selectedBet.optionLabel}". Clique em "Sortear Desfecho" para resolver!`, "success");
   cancelSlip();
 }
@@ -1429,6 +1776,13 @@ function startCrashGame() {
 
   state.balance -= betAmount;
   updateBalanceUI();
+
+  recordPublicBet({
+    type: 'minigame',
+    game: 'Foguetinho Crash',
+    detail: 'Decolagem ao vivo',
+    amount: betAmount
+  });
 
   state.crashGame.running = true;
   state.crashGame.betAmount = betAmount;
@@ -1564,6 +1918,13 @@ function spinSlotMachine() {
   state.balance -= betAmount;
   updateBalanceUI();
   state.slotGame.spinning = true;
+
+  recordPublicBet({
+    type: 'minigame',
+    game: 'Tigrinho do Kaique',
+    detail: 'Giro na roleta',
+    amount: betAmount
+  });
 
   const btnSpin = document.getElementById('btnSpinSlot');
   btnSpin.disabled = true;
@@ -1764,6 +2125,13 @@ function startMinesGame() {
   state.balance -= bet;
   updateBalanceUI();
 
+  recordPublicBet({
+    type: 'minigame',
+    game: 'Campo Minado',
+    detail: `${bombs} ${bombs === 1 ? 'Bomba' : 'Bombas'}`,
+    amount: bet
+  });
+
   minesGame.running = true;
   minesGame.betAmount = bet;
   minesGame.bombCount = bombs;
@@ -1935,6 +2303,13 @@ function startPenaltiGame() {
 
   state.balance -= bet;
   updateBalanceUI();
+
+  recordPublicBet({
+    type: 'minigame',
+    game: 'Pênalti dos Crias',
+    detail: 'Disputa contra o Kaique',
+    amount: bet
+  });
 
   penaltiGame.running = true;
   penaltiGame.betAmount = bet;
@@ -2137,6 +2512,20 @@ function rollDiceGame() {
   state.balance -= bet;
   updateBalanceUI();
 
+  const diceModeLabels = {
+    low: 'Menor que 50',
+    high: 'Maior que 50',
+    even: 'Número Par',
+    odd: 'Número Ímpar',
+    lucky7: 'Número 7 ou 77'
+  };
+  recordPublicBet({
+    type: 'minigame',
+    game: 'Dados da Sorte',
+    detail: `${diceModeLabels[diceGame.mode] || diceGame.mode} (${diceGame.odd.toFixed(2)}x)`,
+    amount: bet
+  });
+
   diceGame.rolling = true;
   const cube = document.querySelector('.dice-cube-container');
   const numDisplay = document.getElementById('diceVisualNumber');
@@ -2219,6 +2608,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateBalanceUI();
   updateHistoryUI();
   renderBetsList();
+  renderLiveBetsFeed();
   renderCommentsList();
   initSlotReels();
   initRealtimeOnline();
@@ -2403,7 +2793,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=2.0').then((reg) => {
+      navigator.serviceWorker.register('./sw.js?v=3.0').then((reg) => {
         reg.update();
       }).catch(() => {});
     });

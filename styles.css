@@ -1112,8 +1112,6 @@ body {
   border-radius: var(--radius-lg);
   padding: 1.25rem;
   box-shadow: var(--shadow-card);
-  position: sticky;
-  top: 5rem;
 }
 
 .betslip-header {
@@ -3314,5 +3312,463 @@ body {
   font-size: 0.78rem;
   font-weight: 800;
   color: var(--text-main);
+}
+
+/* ==========================================================================
+   SIDEBAR COLUMN & FEED AO VIVO: APOSTAS DA GALERA
+   ========================================================================== */
+.sidebar-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  position: sticky;
+  top: 5rem;
+}
+
+@media (max-width: 960px) {
+  .sidebar-column {
+    position: static;
+  }
+}
+
+.live-bets-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.15rem;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.live-bets-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.live-bets-title-box {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.live-bets-title-box h3 {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.btn-clear-live-bets {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #f87171;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+
+.btn-clear-live-bets:hover {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fff;
+  border-color: #ef4444;
+}
+
+.live-bets-filters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+}
+
+.live-bet-filter-btn {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 0.35rem 0.4rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.live-bet-filter-btn:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.live-bet-filter-btn.active {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.live-bets-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-subtle);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.7rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.live-bets-summary strong {
+  color: #fbbf24;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.live-bets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.live-bets-list::-webkit-scrollbar,
+.bet-bettors-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.live-bets-list::-webkit-scrollbar-track,
+.bet-bettors-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.live-bets-list::-webkit-scrollbar-thumb,
+.bet-bettors-list::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 9999px;
+}
+
+.live-bet-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: var(--bg-subtle);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.65rem;
+  transition: border-color 0.2s, background 0.2s;
+  animation: liveBetSlideIn 0.28s ease-out;
+}
+
+.live-bet-item:hover {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+@keyframes liveBetSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.live-bet-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fff;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.live-bet-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.live-bet-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.live-bet-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.live-bet-name {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-bet-detail {
+  font-size: 0.71rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-bet-detail strong {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.live-bet-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.66rem;
+  color: var(--text-dim);
+}
+
+.live-bet-type-pill {
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+}
+
+.live-bet-type-pill.resenha {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+}
+
+.live-bet-type-pill.minigame {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+}
+
+.live-bet-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.live-bet-amount {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #34d399;
+  white-space: nowrap;
+}
+
+.live-bet-odd {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.btn-del-live-bet {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  padding: 0 0.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: color 0.2s, background 0.2s;
+}
+
+.btn-del-live-bet:hover {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.15);
+}
+
+.live-bets-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.75rem 1rem;
+  color: var(--text-dim);
+  gap: 0.45rem;
+}
+
+.live-bets-empty svg {
+  color: rgba(16, 185, 129, 0.45);
+}
+
+.live-bets-empty p {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.live-bets-empty span {
+  font-size: 0.71rem;
+  line-height: 1.35;
+}
+
+/* ==========================================================================
+   SEÇÃO "QUEM JÁ APOSTOU" DENTRO DE CADA CARD DE APOSTA
+   ========================================================================== */
+.bet-bettors-section {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.bet-bettors-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.76rem;
+}
+
+.bet-bettors-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.bet-bettors-title svg {
+  color: #10b981;
+}
+
+.bet-bettors-total {
+  font-weight: 800;
+  color: #fbbf24;
+  font-size: 0.76rem;
+}
+
+.bet-bettors-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 170px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.bet-bettor-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-sm);
+  padding: 0.42rem 0.6rem;
+  font-size: 0.76rem;
+}
+
+.bet-bettor-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #fff;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.bet-bettor-name {
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+.bet-bettor-pick {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+  padding: 0.14rem 0.45rem;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 210px;
+}
+
+.bet-bettor-spacer {
+  flex: 1;
+}
+
+.bet-bettor-amount {
+  font-weight: 900;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+.bet-bettor-time {
+  font-size: 0.66rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.bet-bettors-empty {
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+@media (max-width: 600px) {
+  .bet-bettor-row {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .bet-bettor-spacer {
+    display: none;
+  }
+
+  .bet-bettor-amount {
+    margin-left: auto;
+  }
 }
 

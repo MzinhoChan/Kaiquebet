@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="KaiqueBet">
   <link rel="apple-touch-icon" href="icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=2.0">
+  <link rel="stylesheet" href="styles.css?v=3.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -864,71 +864,108 @@
 
       </section>
 
-      <!-- Sidebar: Bilhete de Aposta (Bet Slip) -->
-      <aside class="betslip-card" id="betslipCard">
-        <div class="betslip-header">
-          <div class="betslip-title-box">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" width="18" height="18">
-              <path d="M4 4h16v16H4z"></path>
-              <path d="M4 9h16M4 15h16M9 4v16"></path>
-            </svg>
-            <h3>Bilhete de Aposta</h3>
-          </div>
-          <span class="badge-status" id="betSlipBadge">Vazio</span>
-        </div>
-
-        <div class="betslip-body" id="betslipBody">
-          <div class="empty-slip" id="emptySlipNotice">
-            <div class="slip-icon-box">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="40" height="40">
-                <circle cx="12" cy="12" r="10"></circle>
-                <circle cx="12" cy="12" r="6"></circle>
-                <circle cx="12" cy="12" r="2"></circle>
+      <!-- Sidebar: Bilhete + Apostas da Galera -->
+      <div class="sidebar-column">
+        <aside class="betslip-card" id="betslipCard">
+          <div class="betslip-header">
+            <div class="betslip-title-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" width="18" height="18">
+                <path d="M4 4h16v16H4z"></path>
+                <path d="M4 9h16M4 15h16M9 4v16"></path>
               </svg>
+              <h3>Bilhete de Aposta</h3>
             </div>
-            <p>Selecione uma cotação na aba <strong>Apostas da Resenha</strong> para montar seu palpite.</p>
+            <span class="badge-status" id="betSlipBadge">Vazio</span>
           </div>
 
-          <div class="active-slip hidden" id="activeSlipContent">
-            <div class="slip-match" id="slipMatchTitle">Evento</div>
-            <div class="slip-selection" id="slipSelectionName">Seleção</div>
-            <div class="slip-odd-box">
-              <span>Cotação da Banca:</span>
-              <strong id="slipOddValue">1.00</strong>
-            </div>
-
-            <div class="slip-input-box">
-              <label for="slipBetAmount">Valor do Palpite (KC$):</label>
-              <div class="slip-input-row">
-                <span>KC$</span>
-                <input type="number" id="slipBetAmount" value="50" min="5" step="5">
+          <div class="betslip-body" id="betslipBody">
+            <div class="empty-slip" id="emptySlipNotice">
+              <div class="slip-icon-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="40" height="40">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <circle cx="12" cy="12" r="6"></circle>
+                  <circle cx="12" cy="12" r="2"></circle>
+                </svg>
               </div>
+              <p>Selecione uma cotação na aba <strong>Apostas da Resenha</strong> para montar seu palpite.</p>
             </div>
 
-            <div class="quick-amounts">
-              <button onclick="setSlipBet(20)">+20</button>
-              <button onclick="setSlipBet(50)">+50</button>
-              <button onclick="setSlipBet(100)">+100</button>
-              <button onclick="setSlipBet('all')">Tudo</button>
-            </div>
+            <div class="active-slip hidden" id="activeSlipContent">
+              <div class="slip-match" id="slipMatchTitle">Evento</div>
+              <div class="slip-selection" id="slipSelectionName">Seleção</div>
+              <div class="slip-odd-box">
+                <span>Cotação da Banca:</span>
+                <strong id="slipOddValue">1.00</strong>
+              </div>
 
-            <div class="slip-summary">
-              <div>Retorno Potencial:</div>
-              <div class="potential-payout" id="slipPotentialWin">KC$ 0</div>
-            </div>
+              <div class="slip-input-box">
+                <label for="slipBetAmount">Valor do Palpite (KC$):</label>
+                <div class="slip-input-row">
+                  <span>KC$</span>
+                  <input type="number" id="slipBetAmount" value="50" min="5" step="5">
+                </div>
+              </div>
 
-            <button class="btn-confirm-bet" id="btnConfirmSlipBet">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16">
-                <polyline points="20 6 9 17 4 12"></polyline>
+              <div class="quick-amounts">
+                <button onclick="setSlipBet(20)">+20</button>
+                <button onclick="setSlipBet(50)">+50</button>
+                <button onclick="setSlipBet(100)">+100</button>
+                <button onclick="setSlipBet('all')">Tudo</button>
+              </div>
+
+              <div class="slip-summary">
+                <div>Retorno Potencial:</div>
+                <div class="potential-payout" id="slipPotentialWin">KC$ 0</div>
+              </div>
+
+              <button class="btn-confirm-bet" id="btnConfirmSlipBet">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span>Confirmar Aposta</span>
+              </button>
+              <button class="btn-cancel-slip" id="btnCancelSlip">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Feed Ao Vivo: Apostas da Galera -->
+        <section class="live-bets-card" id="liveBetsCard">
+          <div class="live-bets-header">
+            <div class="live-bets-title-box">
+              <span class="online-indicator-dot" aria-hidden="true"></span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" width="17" height="17">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
               </svg>
-              <span>Confirmar Aposta</span>
-            </button>
-            <button class="btn-cancel-slip" id="btnCancelSlip">
-              Cancelar
+              <h3>Apostas da Galera</h3>
+              <span class="badge-status" id="liveBetsCount">0</span>
+            </div>
+            <button type="button" class="btn-clear-live-bets hidden" id="btnClearLiveBets" onclick="clearLiveBetsFeed()" title="Limpar feed de apostas">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
             </button>
           </div>
-        </div>
-      </aside>
+
+          <div class="live-bets-filters">
+            <button type="button" class="live-bet-filter-btn active" data-filter="all" onclick="setLiveBetsFilter('all')">Todas</button>
+            <button type="button" class="live-bet-filter-btn" data-filter="resenha" onclick="setLiveBetsFilter('resenha')">Resenha</button>
+            <button type="button" class="live-bet-filter-btn" data-filter="minigame" onclick="setLiveBetsFilter('minigame')">Mini Games</button>
+          </div>
+
+          <div class="live-bets-summary">
+            <span>Volume exibido</span>
+            <strong id="liveBetsTotalAmount">KC$ 0</strong>
+          </div>
+
+          <div class="live-bets-list" id="liveBetsList">
+            <!-- Gerado via JavaScript (Sem bots, apenas apostas reais) -->
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 
@@ -1233,6 +1270,6 @@
     <p class="footer-small">Sem apostas em moeda corrente. Sem transações financeiras. Divirta-se com responsabilidade.</p>
   </footer>
 
-  <script src="app.js?v=2.0"></script>
+  <script src="app.js?v=3.0"></script>
 </body>
 </html>

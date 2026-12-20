@@ -1,10 +1,10 @@
 // KaiqueBet - Service Worker para PWA (Network-First para atualizações imediatas)
-const CACHE_NAME = 'kaiquebet-v2';
+const CACHE_NAME = 'kaiquebet-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css?v=2.0',
-  './app.js?v=2.0',
+  './styles.css?v=3.0',
+  './app.js?v=3.0',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
